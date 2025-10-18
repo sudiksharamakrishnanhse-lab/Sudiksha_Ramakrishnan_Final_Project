@@ -1,0 +1,213 @@
+---
+title: "Sudiksha_Ramakrishnan_Final_Project"
+output:
+  pdf_document: default
+  html_document: default
+date: "2025-09-27"
+---
+
+```{r}
+#downloading and reading both the counts and meta_data csv files
+file_path <- "/Users/sudiram09/Desktop/Foundations_of_Data_Science/"
+count_data <- read.csv("/Users/sudiram09/Desktop/Foundations_of_Data_Science/counts.csv", 
+                       row.names = 1, check.names = FALSE)
+meta_data <- read.csv("/Users/sudiram09/Desktop/Foundations_of_Data_Science/meta_data.csv", 
+                      row.names=1)
+
+```
+
+```{r}
+#selecting one gene from the count data and reporting summary statistics
+gene_data <- as.numeric(count_data["ENSG00000000003.15",])
+summary(gene_data)
+mean(gene_data)
+median(gene_data)
+sd(gene_data)
+min(gene_data)
+max(gene_data)
+
+#summary statistics for another gene 
+gene_data2 <- as.numeric(count_data["ENSG00000000005.6",])
+summary(gene_data2)
+mean(gene_data2)
+median(gene_data2)
+sd(gene_data2)
+min(gene_data2)
+max(gene_data2)
+
+#creating table of both the genes summary statistics 
+summary_table <- data.frame(
+  Gene = c("TSPAN6 (ENSG00000000003.15)", "TNMD (ENSG00000000005.6)"), 
+  Min = c(min(gene_data), min(gene_data2)), 
+  Max = c(max(gene_data), max(gene_data2)), 
+  Mean = c(mean(gene_data), mean(gene_data2)), 
+  Median = c(median(gene_data), median(gene_data2)), 
+  SD = c(sd(gene_data), sd(gene_data2))
+)
+
+#installing and loading the xtable package
+install.packages("xtable")
+library(xtable)
+
+#creating latex code for the summary statistics of the two genes. This code will be utilized in the latex report.  https://www.rdocumentation.org/packages/xtable/versions/1.8-4/topics/xtable 
+latex_table <- xtable(
+  summary_table,
+  caption = "Summary Statistics for selected genes", 
+  label= "tab: gene_summary"
+)
+
+#printing out latex code
+print(latex_table, include.rownames = FALSE)
+```
+
+```{r}
+#loading ggplot2 library
+library (ggplot2)
+
+#storing chosen gene into "df" data frame and naming it Counts_of_Gene
+df <- data.frame(Counts_of_Gene = gene_data) 
+
+#creating histogram of the count data of selected gene showcasing the distribution of counts and frequency
+
+#set x axis as gene count
+ggplot(df, aes(x= Counts_of_Gene)) + 
+  
+#utilizing binwidth of 200 (each bin covers a range of 200 counts)
+#purple bars, black borders, semi-transparent
+  geom_histogram(binwidth=200, fill="purple", color= "black", alpha=0.7) + 
+  
+#adding plot titles, axis labels, and minimal theme
+  labs (title= "Histogram of ENSG00000000003.15", x="Counts", y="Frequency") + 
+  theme_minimal() 
+```
+
+```{r}
+#assigning second gene from count data to dataframe called "secondgene"
+secondgene<- as.numeric(count_data["ENSG00000000005.6", ]) 
+
+ #storing counts both genes in a data frame called "df2" and naming it Gene_1 and Gene_2
+df2 <- data.frame(Gene_1 = gene_data, Gene_2 = secondgene)
+
+#creating a Scatter Plot to compare the count data of the two selected genes
+
+#x-axis is the first gene count, #y-axis is the second gene count
+#Adding +1 to each gene so we don't take log(0) issues since log(0) is undefined and breaks the plot
+ggplot(df2, aes(x=Gene_1 + 1, y= Gene_2 + 1)) + 
+  
+#plotting each sample as red point with some transparency and size 3
+  geom_point(color="red", size = 3, alpha=0.7) + 
+
+#adding a blue regression line to show the overall correlation/trend between the two gene counts on the log() scale
+#adding a shaded confidence interval
+  geom_smooth(method = "lm", se = TRUE, color = "blue")+
+  
+#adding a dashed grey reference line with slope=1 and where intercept is y=x https://ggplot2.tidyverse.org/reference/geom_abline.html.
+#helps visually compare if Gene 1 and Gene 2 have similar counts
+#Points above the line mean Gene 2 counts > Gene 1 counts. Points below the line mean Gene 1 counts > Gene 2 counts
+  geom_abline (slope =1 , intercept = 0, linetype= "dashed" , color = "grey") + 
+  
+#transforming both axes to log10 scale for better visualization 
+#adding the log scale helps spread out evenly
+  scale_x_log10() + 
+  scale_y_log10() +
+  
+#adding plot titles, axis labels, and minimal theme
+  labs (title= "Scatterplot of ENSG00000000003.15 vs ENSG00000000005.6", x= "ENSG00000000003.15", y = "ENSG00000000005.6") +
+  theme_minimal() 
+```
+
+```{r}
+#assigning the count data of the first gene to "one_gene_data"
+one_gene_data <- count_data[c("ENSG00000000003.15"),]
+
+#transpose the data frame so that the rows become columns and the columns become rows
+one_gene_data <- t(one_gene_data)
+
+#merge the transposed data with metadata based on row names
+#by=row.names uses the row names as the key to join 
+#all='TRUE' keeps all rows from both data sets
+one_gene_metadata <- merge(one_gene_data, meta_data, by='row.names', all=TRUE)
+
+#calling the columns of the gene and the covariate (Specimen_Type) and storing it into a new data frame called "df3"
+df3 <- data.frame(Gene_Counts = one_gene_metadata$ENSG00000000003.15, Specimen_Type = one_gene_metadata$specimen_type)
+
+#creating a violin plot using the first gene count data and the covariate of "Specimen Type" to show the count data based on the levels of the Specimen Type (Solid Tissue, Unknown)
+
+#x-axis of specimen type, y axis of gene count values, fill by specimen type
+ggplot(df3, aes(x=Specimen_Type, y=Gene_Counts, fill= Specimen_Type)) + 
+  
+#violin plot with slight transparency
+  geom_violin(alpha=0.7) + 
+  
+#overlaying a boxplot for summary statistics of the gene count by specimen type
+  geom_boxplot(width=0.1, fill="white") + 
+  
+#adds title, axis labels, and legend title
+  labs (title= "Violin Plot of ENSG00000000003.15 by Specimen Type", x= "Specimen Type", y= "Count of ENSG00000000003.15", fill= "Specimen Type") +
+  
+#minimal theme and setting custom colors for Solid Tissue and Unknown
+  theme_minimal() + 
+  scale_fill_manual(values= c("Solid Tissue"= "#2E382E", "Unknown" = "#50C9CE"))
+```
+
+
+```{r}
+#loading libraries
+library(ComplexHeatmap)
+library(circlize)
+
+#convert the count data into a numeric matrix
+counts_to_matrix <- as.matrix(count_data)
+
+#selecting the first 10 genes (rows) to show in the heatmap
+genes_to_plot <- rownames(counts_to_matrix)[1:10]
+
+#subset the matrix to only include the 10 selected genes
+counts_subset <- counts_to_matrix[genes_to_plot, ]
+
+#Applying log(1+x) to handle the large count differences and any zeroes
+matrix_subset <- log1p(counts_subset)
+
+#creating an annotation bar for "Specimen Type" covariate and using custom colors to color by tissue type
+column_ha <- HeatmapAnnotation(
+  "Specimen Type" = meta_data$specimen_type,
+  col = list(
+    "Specimen Type" = c("Solid Tissue" = "#2E382E", Unknown = "#50C9CE")
+  )
+)
+
+#generating heatmap
+Heatmap(
+  matrix_subset, #plotting the log matrix subset
+  top_annotation = column_ha, #adding the annotation bar for Specimen Type
+  show_row_names = TRUE, #showing gene names on the right
+  show_column_names = FALSE, #hiding sample names from the bottom to prevent clutter
+  cluster_columns = TRUE, #cluster similar samples together
+  cluster_rows = TRUE, #cluster similar genes together
+  column_title = "Samples", #label for x-axis
+  row_title = "Genes", #label for y-axis
+  row_names_gp = gpar(fontsize=7),#reducing font size of gene names on the right for easier viewing
+  column_title_gp = gpar(fontsize=8), #reducing font size of column title
+  row_title_gp = gpar(fontsize=8), #reducing font size of row title
+  heatmap_legend_param = list(title = "Gene Count\n(log scale)") #legend title
+)
+#updated heatmap by removing underscores in titles
+```
+
+
+```{r}
+#density plot of ENSG00000000003.15 by Specimen Type
+
+#maps gene counts to x axis and colors/fills by specimen type
+ggplot(df3,aes(x= Gene_Counts, fill=Specimen_Type, color= Specimen_Type)) + 
+
+#plotting density curves to show how gene counts for ENSG00000000003.15 are being distributed. keeping fill semi-transparent
+  geom_density(alpha=0.4, linewidth=1.0) + 
+
+#adding title, axis labels, minimal theme, legend title, and custom fill and color for female and male 
+  labs(title= " Density of ENSG00000000003.15 by Specimen Type", x="Count of ENSG00000000003.15", y= "Density", fill="Specimen Type", color="Specimen Type")+
+  theme_minimal()+ 
+  scale_fill_manual(values= c("Solid Tissue"= "#2E382E" , "Unknown" = "#50C9CE")) +
+  scale_color_manual(values= c("Solid Tissue"= "#2E382E" , "Unknown" = "#50C9CE"))
+```
+```
